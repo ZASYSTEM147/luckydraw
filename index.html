@@ -189,6 +189,8 @@ html:not(.view) .app{padding-top:56px}
 .duel{background:linear-gradient(180deg,rgba(56,189,248,.28),transparent 58%),linear-gradient(0deg,rgba(34,197,94,.34),transparent 42%),var(--card)}
 .arena{background:radial-gradient(circle at 50% 40%,rgba(34,197,94,.18),transparent 70%),var(--bg)}
 .koT{font-size:clamp(30px,10vw,52px)}
+html:not(.view) canvas#cv{touch-action:none;cursor:grab}html:not(.view) canvas#cv:active{cursor:grabbing}canvas#cv:focus-visible{outline:3px solid var(--ac);border-radius:50%}
+.tip{position:absolute;transform:translate(-50%,-100%);background:var(--card);border:1px solid var(--bd);color:var(--tx);padding:4px 12px;border-radius:999px;font-weight:700;font-size:13px;pointer-events:none;opacity:0;transition:opacity .12s;z-index:3;white-space:nowrap;max-width:80%;overflow:hidden;text-overflow:ellipsis}.tip.on{opacity:1}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -209,14 +211,14 @@ html:not(.view) .app{padding-top:56px}
 <div class="app">
   <section class="card">
     <h1>🎡 ZA Lucky Draw</h1>
-    <p class="sub">Tap the SPIN or START button to start.</p>
+    <p class="sub">Tap SPIN, or drag and flick the wheel. A faster flick spins longer.</p>
     <div class="evt" id="evt"></div>
     <div class="clk"><span class="rec" id="rec">● LIVE</span><span id="ct"></span></div>
     <div class="now" id="now"></div>
     <div class="modes"><button data-m="wheel" class="on">🎡 Wheel</button><button data-m="fight">🐾 Monster battle</button><button data-m="race">🏎️ Car race</button></div>
     <div class="stage">
       <svg class="ptr" viewBox="0 0 34 42" id="ptr"><path d="M17 42 L2 8 A16 16 0 1 1 32 8 Z" fill="#ef4444" stroke="#fff" stroke-width="2.5"/><circle cx="17" cy="14" r="5" fill="#fff"/></svg>
-      <canvas id="cv"></canvas>
+      <canvas id="cv" tabindex="0" aria-label="Lucky draw wheel. Press Space to spin."></canvas><div class="tip" id="tip"></div>
       <button class="hub" id="spin">SPIN</button>
     </div>
     <div class="fightv" id="fightv"><div class="duel" id="duel"><div class="ff L" id="fL"><div class="fav">🐲</div><div class="fnm"></div><div class="hp"><i></i></div></div><div class="vs" id="vs">VS</div><div class="fxs" id="fxs"></div><div class="crowd">👏😮🙌😲🎉😄🙌👏</div><div class="rnd" id="rnd"></div><div class="ann" id="ann"></div><div class="koT" id="koT">FAINTED!</div><div class="flash" id="flash"></div><div class="ff R" id="fR"><div class="fav">🦎</div><div class="fnm"></div><div class="hp"><i></i></div></div></div><div class="arena" id="arena"></div><div class="fmsg" id="fmsg"></div></div>
@@ -411,10 +413,10 @@ $("rm").onchange=function(e){skip=e.target.checked;save()};
 
 /* spin */
 function multi(k){if(viewer)return;var n=act().length;if(spinning||n<2)return;bq=k;bk=k;bw=[];bex={};spin(true)}
-function spin(auto){
+function spin(auto,opt){
 if(viewer)return;var A=act();if((spinning&&!auto)||A.length<1)return;au();startSnd();try{var pu=new SpeechSynthesisUtterance(" ");pu.volume=0;speechSynthesis.speak(pu)}catch(e){}spinning=true;$("now").textContent="Spinning…";if(mode==="wheel")document.querySelector(".stage").classList.add("rolling");$("spin").disabled=true;
 if(mode!=="wheel"){altSpin(A);return}
-var dur=(bq>0?3000+rnd()*1800:4200+rnd()*4200),k=3+rnd()*2.6,start=rot,extra=(rnd()<.5?-1:1)*((5+Math.floor(rnd()*7))*TAU+rnd()*TAU),t0=performance.now(),last=idxAt(rot);bsnap(true);bemit("spin",{s:start,x:extra,u:dur,k:k});
+var o=opt||{},pw=(typeof o.power==='number')?o.power:null,dur=(bq>0?3000+rnd()*1800:(pw!==null?3200+pw*5200+rnd()*900:4200+rnd()*4200)),k=3+rnd()*2.6,start=rot,extra=(o.dir||(rnd()<.5?-1:1))*(((pw!==null?3+Math.floor(pw*8):5+Math.floor(rnd()*7)))*TAU+rnd()*TAU),t0=performance.now(),last=idxAt(rot);bsnap(true);bemit("spin",{s:start,x:extra,u:dur,k:k});
 function f(now){
 var p=Math.min((now-t0)/dur,1),e=1-Math.pow(1-p,k);rot=start+extra*e;
 var ix=idxAt(rot);if(ix!==last){tick(ix,p);last=ix}hl=ix;$("now").textContent=names[A[ix]]||"";
@@ -440,7 +442,27 @@ document.querySelectorAll(".mx").forEach(function(b){b.onclick=function(){multi(
 $("again").onclick=closeOv;
 $("ov").addEventListener("click",function(e){if(e.target===$("ov"))closeOv()});
 $("spin").onclick=function(e){e.stopPropagation();spin()};
-cv.onclick=function(){spin()};
+var tipEl=$("tip"),dg=null,noClick=false,hlSaved=-1;
+function ptAng(e){var r=cv.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;return{a:Math.atan2(y,x),d:Math.sqrt(x*x+y*y),R:r.width/2,x:e.clientX-r.left,y:e.clientY-r.top}}
+function segAt(p){var n=act().length;if(!n||p.d>p.R-4)return -1;var arc=TAU/n,a=(((p.a-rot)%TAU)+TAU)%TAU;return Math.floor(a/arc)%n}
+function showTip(p,i){var A=act();if(i<0||!A.length){tipEl.classList.remove("on");return}tipEl.textContent=names[A[i]]||"";tipEl.style.left=Math.max(30,Math.min(p.x,cv.clientWidth-30))+"px";tipEl.style.top=Math.max(26,p.y-14)+"px";tipEl.classList.add("on")}
+cv.addEventListener("pointerenter",function(){if(!dg&&!spinning)hlSaved=hl});
+cv.addEventListener("pointerleave",function(){if(dg)return;tipEl.classList.remove("on");if(!spinning){hl=hlSaved;draw()}});
+cv.addEventListener("pointerdown",function(e){if(viewer||spinning||act().length<1)return;au();var p=ptAng(e);dg={pa:p.a,r0:rot,tot:0,id:e.pointerId,x:p.x,y:p.y,m:false,last:idxAt(rot),t:[{T:e.timeStamp,rot:rot}]};try{cv.setPointerCapture(e.pointerId)}catch(x){}});
+cv.addEventListener("pointermove",function(e){if(spinning)return;var p=ptAng(e);
+if(dg){var dx=p.x-dg.x,dy=p.y-dg.y;if(!dg.m&&dx*dx+dy*dy>64){dg.m=true;dg.pa=p.a;dg.tot=0;dg.r0=rot}if(!dg.m)return;
+var d=p.a-dg.pa;if(d>Math.PI)d-=TAU;else if(d<-Math.PI)d+=TAU;dg.pa=p.a;dg.tot+=d;rot=dg.r0+dg.tot;
+dg.t.push({T:e.timeStamp,rot:rot});if(dg.t.length>8)dg.t.shift();
+tipEl.classList.remove("on");hl=-1;var ix=idxAt(rot);if(ix!==dg.last){dg.last=ix;tick(ix,.5);try{navigator.vibrate&&navigator.vibrate(8)}catch(x){}}draw();bcast();return}
+if(e.pointerType==="touch")return;var i=segAt(p);if(i!==hl){hl=i;draw()}showTip(p,i)});
+function endDrag(e){if(!dg)return;var g=dg;dg=null;try{cv.releasePointerCapture(g.id)}catch(x){}
+if(!g.m)return;noClick=true;setTimeout(function(){noClick=false},60);
+var t=g.t,last=t[t.length-1],i=t.length-1;while(i>0&&last.T-t[i-1].T<120)i--;var v=(last.rot-t[i].rot)/Math.max(1,last.T-t[i].T);if(e.timeStamp-last.T>120)v=0;
+if(Math.abs(v)<.0015){bcast();return}
+spin(false,{dir:v>0?1:-1,power:Math.min(1,Math.abs(v)/.01)})}
+cv.addEventListener("pointerup",endDrag);cv.addEventListener("pointercancel",endDrag);
+cv.onclick=function(){if(noClick)return;spin()};
+cv.addEventListener("keydown",function(e){if(viewer)return;if(e.key===" "||e.key==="Enter"){e.preventDefault();spin()}});
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeOv()});
 function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove("on")},3400)}
 var cf=$("cf"),cx=cf.getContext("2d"),ps=[],raf=0;
