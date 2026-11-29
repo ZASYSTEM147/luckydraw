@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ZA Lucky Draw</title>
+<script>if(location.hash==="#live")document.documentElement.classList.add("view")</script>
 <style>
 :root{color-scheme:light;--bg:#eaf7f7;--card:#fff;--tx:#0b2a33;--mut:#4f6f78;--bd:#cfe6e8;--ac:#0d9488;--ac2:#0284c7;--acx:#fff;--ok:#16a34a;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -177,15 +178,29 @@ html[data-mode=race] .racev{display:block}html[data-mode=fight] .go,html[data-mo
 .vs{animation:vsP 1s ease-in-out infinite}@keyframes vsP{50%{transform:translate(-50%,-50%) scale(1.18)}}
 #cf{position:fixed;inset:0;pointer-events:none;z-index:60;width:100%;height:100%}
 @media(prefers-reduced-motion:reduce){.stage,.hub,.item{animation:none!important}}
+.gate{position:fixed;inset:0;z-index:65;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg);background-image:radial-gradient(700px 420px at 0 0,rgba(13,148,136,.2),transparent),radial-gradient(700px 420px at 100% 100%,rgba(2,132,199,.18),transparent)}
+.gate .modal h2{margin:4px 0 6px}.gate #gmsg{font-size:14px;color:var(--tx);margin:8px 0 16px}.gate .btn{font-size:16px;padding:12px 18px}
+.view .gate,.adm .gate{display:none}
+html:not(.view) .app{padding-top:56px}
+#adm{display:none;position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;z-index:40;align-items:center;gap:8px;max-width:calc(100vw - 130px);background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:4px 4px 4px 12px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.adm #adm{display:flex}#adm #who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto;font-weight:600}#adm #cs{color:var(--mut);white-space:nowrap}#adm .btn{padding:6px 10px;font-size:12px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="firebase-config.js"></script>
 </head>
 <body>
 <button class="btn" id="thm" aria-label="Change theme"></button>
+<div id="adm"><span id="who"></span><span id="cs"></span><button class="btn" id="sgo">Sign out</button></div>
+<div class="gate" id="gate"><div class="modal">
+  <div class="em">🎡</div><h2>ZA Lucky Draw</h2>
+  <p id="gmsg">Only the admin can create and run a lucky draw. Sign in with the admin Gmail.</p>
+  <button class="btn pri" id="gin">Sign in with Google</button>
+  <p class="note" style="margin:16px 0 0">Just want to watch a draw? Scan the host's live QR code. No sign-in needed.</p>
+</div></div>
 <div class="app">
   <section class="card">
     <h1>🎡 ZA Lucky Draw</h1>
@@ -299,7 +314,7 @@ while(won.length<names.length)won.push(false);won.length=names.length;
 var viewer=location.hash==="#live";if(viewer){names=[];won=[];hist=[];document.documentElement.classList.add("view")}
 var events={},cur="";try{events=JSON.parse(localStorage.getItem("lw_events")||"{}")||{};cur=localStorage.getItem("lw_cur")||""}catch(e){}
 if(cur&&!events[cur])cur="";
-function save(){if(viewer)return;if(cur&&events[cur])events[cur]={n:names.slice(),w:[],h:[]};try{localStorage.setItem("lw_events",JSON.stringify(events));localStorage.setItem("lw_cur",cur)}catch(e){}try{localStorage.setItem("lw_names",JSON.stringify(names));localStorage.setItem("lw_won",JSON.stringify(won));localStorage.setItem("lw_hist",JSON.stringify(hist));localStorage.setItem("lw_mute",muted?"1":"0");localStorage.setItem("lw_skip",skip?"1":"0")}catch(e){}}
+function save(){if(viewer)return;if(cur&&events[cur])events[cur]={n:names.slice(),w:[],h:[]};try{localStorage.setItem("lw_events",JSON.stringify(events));localStorage.setItem("lw_cur",cur)}catch(e){}try{localStorage.setItem("lw_names",JSON.stringify(names));localStorage.setItem("lw_won",JSON.stringify(won));localStorage.setItem("lw_hist",JSON.stringify(hist));localStorage.setItem("lw_mute",muted?"1":"0");localStorage.setItem("lw_skip",skip?"1":"0")}catch(e){}cloudSave()}
 var $=function(i){return document.getElementById(i)};
 var cv=$("cv"),ctx=cv.getContext("2d"),list=$("list"),inp=$("inp"),TAU=Math.PI*2;
 var bq=0,bk=0,bw=[],bex={},ls={};
@@ -460,7 +475,7 @@ var armed='',armT=0;function sure(m){if(armed===m){armed='';return true}armed=m;
 var mode='wheel';try{mode=localStorage.getItem('lw_mode')||'wheel'}catch(e){}
 function setMode(m){if(m==='run')m='fight';if(m!=='fight'&&m!=='race')m='wheel';mode=m;altHold=false;$('go').textContent=m==='fight'?'⚔️ START FIGHT':m==='race'?'🏁 START RACE':'▶ START';document.documentElement.setAttribute('data-mode',m);
 document.querySelectorAll('.modes button').forEach(function(b){b.classList.toggle('on',b.dataset.m===m)});
-if(!viewer){try{localStorage.setItem('lw_mode',m)}catch(e){}bcast()}drawAlt()}
+if(!viewer){try{localStorage.setItem('lw_mode',m)}catch(e){}bcast();cloudSave()}drawAlt()}
 function curG(){if(viewer)return{n:names.length,name:function(p){return names[p]||''}};var A=act();return{n:A.length,name:function(p){return names[A[p]]||''}}}
 var VH=['🏎️','🚗','🚕','🚙','🚌','🚎','🚓','🚑','🚒','🚐','🛻','🚚','🚛','🏍️','🛵','🛺'];
 function buildRace(cs,G,vs,hs){var tr=$('track');tr.innerHTML='';tr.className='track'+(cs.length>14?' dense':'')+(cs.length>30?' dense2':'');
@@ -574,7 +589,7 @@ var pool=[],used=[],ballOn=true,bBusy=false,lastWin='',pendBall=false,ballDone=f
 function brange(a,b){var r=[];for(var i=a;i<=b&&r.length<2000;i++)r.push(i);return r}
 try{var bp=localStorage.getItem('lw_pool');pool=bp===null?brange(1,100):(JSON.parse(bp)||[]).filter(function(x){return typeof x==='number'&&isFinite(x)});
 var bu=JSON.parse(localStorage.getItem('lw_used')||'[]');if(Array.isArray(bu))used=bu.filter(function(x){return typeof x==='number'});ballOn=localStorage.getItem('lw_ballon')!=='0'}catch(e){pool=brange(1,100)}
-function bsave(){if(viewer)return;try{localStorage.setItem('lw_pool',JSON.stringify(pool));localStorage.setItem('lw_used',JSON.stringify(used))}catch(e){}}
+function bsave(){if(viewer)return;try{localStorage.setItem('lw_pool',JSON.stringify(pool));localStorage.setItem('lw_used',JSON.stringify(used))}catch(e){}cloudSave()}
 function avail(){var nr=$('bnr').checked;return pool.filter(function(n){return !nr||used.indexOf(n)<0})}
 function bRender(){var c=$('bchips');c.innerHTML='';
 pool.slice(0,600).forEach(function(n){var b=document.createElement('span');b.className='chip'+(used.indexOf(n)>-1?' used':'');b.textContent=n;
@@ -606,7 +621,7 @@ function bdraw(){if(viewer||bBusy)return;document.querySelector('#bov details').
 if(!a.length){toast('No numbers in the list. Open Draw ball settings and tap Update.');return}
 var n=a[Math.floor(Math.random()*a.length)],u=4600;ballDone=true;lastBall=n;$('bdraw').disabled=true;bemit('ball',{s:'draw',n:n,u:u});brun(n,u,true)}
 $('bdraw').onclick=bdraw;$('bclose').onclick=closeBall;$('ballb').onclick=function(){if(!spinning)openBall(lastWin)};
-$('ballon').checked=ballOn;$('ballon').onchange=function(e){ballOn=e.target.checked;try{localStorage.setItem('lw_ballon',ballOn?'1':'0')}catch(x){}};
+$('ballon').checked=ballOn;$('ballon').onchange=function(e){ballOn=e.target.checked;try{localStorage.setItem('lw_ballon',ballOn?'1':'0')}catch(x){}cloudSave()};
 $('bnr').onchange=bRender;
 $('bupd').onclick=function(){if(viewer||bBusy)return;var a=parseInt($('bmin').value,10),b=parseInt($('bmax').value,10);
 if(!isFinite(a)||!isFinite(b)||a>b){toast('Enter a valid From and To');return}if(b-a>1999){toast('Maximum 2000 numbers');return}
@@ -627,10 +642,61 @@ var FB=window.FIREBASE_CONFIG||{};
 var ROOM=(function(){var r='';try{r=new URLSearchParams(location.search).get('r')||''}catch(e){}
 if(!viewer){try{r=localStorage.getItem('lw_room')||'';if(!r){r=Array.from(crypto.getRandomValues(new Uint8Array(10))).map(function(b){return (b%36).toString(36)}).join('');localStorage.setItem('lw_room',r)}}catch(e){r=r||'r'+Math.floor(Math.random()*1e12).toString(36)}}
 return r.replace(/[^a-z0-9]/gi,'').slice(0,24)})();
+/* ---- admin login (Google) + cloud save ---- */
+var UID='',AUTH=null,cloudReady=false,cloudT=0,ADMINS=(window.ADMIN_EMAILS||[]).map(function(e){return String(e).trim().toLowerCase()}).filter(Boolean);
+if(!viewer)document.querySelector('.app').setAttribute('inert','');
+function fbApp(){if(!firebase.apps.length)firebase.initializeApp(FB);return firebase.app()}
+function gmsg(t){$('gmsg').textContent=t}
+function cstat(t){$('cs').textContent=t}
+function authErr(e){var c=(e&&e.code)||'';
+if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')return 'Sign-in was cancelled. Tap the button to try again.';
+if(c==='auth/unauthorized-domain')return 'This website address is not allowed in Firebase yet. Add it under Authentication, Settings, Authorized domains.';
+if(c==='auth/operation-not-allowed')return 'Google sign-in is not turned on in Firebase yet (Authentication, Sign-in method).';
+if(c==='auth/network-request-failed')return 'No internet connection. Check it and try again.';
+return 'Sign-in failed'+(c?' ('+c+')':'')+'. Try again.'}
+function isAdmin(u){return !!(u&&u.email&&u.emailVerified&&ADMINS.indexOf(u.email.toLowerCase())>-1)}
+function cloudRef(){return firebase.database().ref('admins/'+UID+'/state')}
+function cloudStr(){return JSON.stringify({names:names,won:won,hist:hist,events:events,cur:cur,mode:mode,pool:pool,used:used,muted:muted,skip:skip,ballon:ballOn,room:ROOM})}
+function cloudSave(){if(viewer||!cloudReady)return;cstat('☁ Saving…');clearTimeout(cloudT);cloudT=setTimeout(cloudFlush,800)}
+function cloudFlush(){clearTimeout(cloudT);if(!cloudReady||!UID)return Promise.resolve(false);
+return cloudRef().set(cloudStr()).then(function(){cstat('☁ Saved');return true},function(e){console.error(e);cstat('⚠ Not saved');toast('Could not save to the cloud'+(e&&e.code?' ('+e.code+')':'')+'. Your data is still on this device.');return false})}
+document.addEventListener('visibilitychange',function(){if(document.hidden)cloudFlush()});
+function applyCloud(d){var ok=function(x,t){return typeof x===t};
+names=d.names.filter(function(x){return ok(x,'string')}).slice(0,500).map(function(x){return x.slice(0,40)});
+won=Array.isArray(d.won)?d.won.map(function(x){return !!x}):[];while(won.length<names.length)won.push(false);won.length=names.length;
+hist=Array.isArray(d.hist)?d.hist.filter(function(x){return ok(x,'string')}):[];
+events=(d.events&&typeof d.events==='object'&&!Array.isArray(d.events))?d.events:{};
+cur=(ok(d.cur,'string')&&events[d.cur])?d.cur:'';
+if(Array.isArray(d.pool))pool=d.pool.filter(function(x){return ok(x,'number')&&isFinite(x)}).slice(0,2000);
+if(Array.isArray(d.used))used=d.used.filter(function(x){return ok(x,'number')});
+muted=!!d.muted;skip=!!d.skip;ballOn=d.ballon!==false;$('ballon').checked=ballOn;
+if(ok(d.room,'string')&&/^[a-z0-9]{6,24}$/i.test(d.room)){ROOM=d.room;try{localStorage.setItem('lw_room',ROOM)}catch(e){}}
+rot=0;hl=-1;$('now').textContent='';setMode(ok(d.mode,'string')?d.mode:'wheel');
+render();bRender();evRefresh();save();bsave()}
+function cloudLoad(){return cloudRef().once('value').then(function(s){var v=s.val(),d=null;if(typeof v==='string'){try{d=JSON.parse(v)}catch(e){}}
+var had=!!(d&&Array.isArray(d.names));if(had)applyCloud(d);cloudReady=true;if(had)cstat('☁ Saved');else cloudFlush();return had},
+function(e){console.error(e);cstat('⚠ Not saved');toast('Cloud save is not available ('+((e&&e.code)||'error')+'). Using this device only.');return false})}
+function adminGate(){return new Promise(function(resolve){var gi=$('gin');
+if(!ADMINS.length){gmsg('No admin email is set yet. Add ADMIN_EMAILS in firebase-config.js, then reload.');gi.hidden=true;return}
+if(typeof firebase==='undefined'||typeof firebase.auth!=='function'||!FB.apiKey||String(FB.apiKey).indexOf('PASTE')===0){gmsg('Sign-in could not load. Check your internet connection and firebase-config.js, then reload.');gi.hidden=true;return}
+fbApp();AUTH=firebase.auth();var done=false;
+gi.onclick=function(){gmsg('Opening Google sign-in…');var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+AUTH.signInWithPopup(p).catch(function(e){var c=e&&e.code;if(c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment'){AUTH.signInWithRedirect(p);return}gmsg(authErr(e))})};
+$('sgo').onclick=function(){if(spinning)return;cloudFlush().then(function(ok){if(ok){try{Object.keys(localStorage).forEach(function(k){if(k.indexOf('lw_')===0&&k!=='lw_theme')localStorage.removeItem(k)})}catch(e){}}return AUTH.signOut()}).then(function(){location.reload()},function(){location.reload()})};
+AUTH.getRedirectResult().catch(function(e){gmsg(authErr(e))});
+AUTH.onAuthStateChanged(function(u){
+if(!u){if(done){location.reload();return}gi.textContent='Sign in with Google';gmsg('Only the admin can create and run a lucky draw. Sign in with the admin Gmail.');return}
+if(!isAdmin(u)){gi.textContent='Use a different Google account';gmsg((u.email||'This account')+' is not an admin, so it cannot create a lucky draw.'+(u.emailVerified?'':' (Email not verified.)'));return}
+if(done&&UID===u.uid)return;
+UID=u.uid;gmsg('Signing in…');
+cloudLoad().then(function(had){$('who').textContent=u.email;document.documentElement.classList.add('adm');document.querySelector('.app').removeAttribute('inert');
+toast(had?'Welcome back. Your saved names are loaded.':'Signed in. Your names are now saved to your account.');
+if(!done){done=true;resolve()}})})
+})}
 function liveLink(){return location.href.split('#')[0].split('?')[0]+'?r='+ROOM+'#live'}
 function initFirebase(){
 if(typeof firebase==='undefined'||!FB.apiKey||String(FB.apiKey).indexOf('PASTE')===0||!ROOM)return null;
-firebase.initializeApp(FB);var db=firebase.database(),base=db.ref('rooms/'+ROOM),log=base.child('log'),vw=base.child('viewers'),off=0,hs={},prev=0;
+fbApp();var db=firebase.database(),base=db.ref('rooms/'+ROOM),log=base.child('log'),vw=base.child('viewers'),off=0,hs={},prev=0;
 db.ref('.info/serverTimeOffset').on('value',function(s){off=s.val()||0});
 if(!viewer){log.remove().catch(function(){})}
 var api={
@@ -668,6 +734,7 @@ var vb=document.createElement('button');vb.className='btn';vb.id='vsnd';vb.style
 vb.onclick=function(){muted=!muted;vb.textContent=muted?'🔇 Sound off':'🔊 Sound on';if(!muted){au();pop()}};$('hint').parentNode.insertBefore(vb,$('hint'));
 document.addEventListener('pointerdown',function(){au()},{once:true})}
 (async function(){
+if(!viewer){try{await adminGate()}catch(e){return}}
 try{room=initFirebase()}catch(e){room=null;console.error(e)}
 if(!room){if(viewer)$('now').textContent='Live connection unavailable. Ask the host to check the setup.';return}
 if(viewer){room.presence({w:1});

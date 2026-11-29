@@ -8,3 +8,7 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "822411618136",
   appId: "1:822411618136:web:80c82a53a5cdcb0b17a72d"
 };
+
+// Gmail address(es) allowed to create and run the Lucky Draw.
+// Must also be listed in the Realtime Database rules (database.rules.json).
+window.ADMIN_EMAILS = ["za147037@gmail.com", "zulfa37z@gmail.com"];

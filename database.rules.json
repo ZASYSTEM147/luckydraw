@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.email_verified === true && (auth.token.email === 'za147037@gmail.com' || auth.token.email === 'zulfa37z@gmail.com')",
+        ".write": "auth != null && auth.uid === $uid && auth.token.email_verified === true && (auth.token.email === 'za147037@gmail.com' || auth.token.email === 'zulfa37z@gmail.com')"
+      }
+    },
+    "rooms": {
+      "$room": {
+        ".read": true,
+        "log": {
+          ".write": "auth != null && auth.token.email_verified === true && (auth.token.email === 'za147037@gmail.com' || auth.token.email === 'zulfa37z@gmail.com')",
+          ".indexOn": ["ts"]
+        },
+        "viewers": {
+          ".write": true,
+          "$v": { ".validate": "newData.isBoolean()" }
+        }
+      }
+    }
+  }
+}
